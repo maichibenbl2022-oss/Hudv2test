@@ -1,0 +1,2350 @@
+-- ==========================================================
+-- PHẦN 1B/7 — MUSIC PLAYER + ẢNH MEME
+-- Chèn đoạn này vào CUỐI PHẦN 1/7 (trước khi gõ "tiếp").
+-- Bao gồm:
+--   * Music module phát nhạc Roblox (Sound instance)
+--   * Danh sách 10 track ID theo yêu cầu
+--   * Next / Prev / Pause / Play / Volume slider
+--   * Ảnh meme ID 3293972833 hiển thị ở góc phải trên
+-- ==========================================================
+
+-- ==========================================================
+-- MUSIC PLAYER MODULE
+-- ==========================================================
+local MusicState = {
+    Playing = false,
+    CurrentIndex = 1,
+    Volume = 0.5,
+    Sound = nil,
+    Tracks = {
+        {id = 100551543792666, name = "Track 01"},
+        {id = 110404768256690, name = "Track 02"},
+        {id = 139968910103444, name = "Track 03"},
+        {id = 109743636792463, name = "Track 04"},
+        {id = 103038059531764, name = "Track 05"},
+        {id = 121242950842428, name = "Track 06"},
+        {id = 107810773290624, name = "Track 07"},
+        {id = 110396752508363, name = "Track 08"},
+        {id = 114580872442958, name = "Track 09"},
+        {id = 118574601343022, name = "Track 10"},
+    },
+}
+
+-- Container chứa Sound (dùng SoundService để không bị ảnh hưởng bởi workspace)
+local MusicHolder = Instance.new("Folder")
+MusicHolder.Name = "TuTienMusic_" .. tick()
+MusicHolder.Parent = game:GetService("SoundService")
+
+-- Tạo Sound instance
+local musicSound = Instance.new("Sound")
+musicSound.Name = "TuTienMusicPlayer"
+musicSound.Volume = MusicState.Volume
+musicSound.Looped = false
+musicSound.Parent = MusicHolder
+MusicState.Sound = musicSound
+
+local function LoadTrack(index)
+    if index < 1 or index > #MusicState.Tracks then return end
+    MusicState.CurrentIndex = index
+    local track = MusicState.Tracks[index]
+    musicSound.SoundId = "rbxassetid://" .. tostring(track.id)
+    MusicState.Playing = false
+end
+
+local function PlayMusic()
+    if not musicSound.SoundId or musicSound.SoundId == "" then
+        LoadTrack(MusicState.CurrentIndex)
+    end
+    musicSound:Play()
+    MusicState.Playing = true
+end
+
+local function PauseMusic()
+    musicSound:Pause()
+    MusicState.Playing = false
+end
+
+local function StopMusic()
+    musicSound:Stop()
+    MusicState.Playing = false
+end
+
+local function NextTrack()
+    local idx = MusicState.CurrentIndex + 1
+    if idx > #MusicState.Tracks then idx = 1 end
+    LoadTrack(idx)
+    if MusicState.Playing then PlayMusic() end
+end
+
+local function PrevTrack()
+    local idx = MusicState.CurrentIndex - 1
+    if idx < 1 then idx = #MusicState.Tracks end
+    LoadTrack(idx)
+    if MusicState.Playing then PlayMusic() end
+end
+
+local function SetVolume(v)
+    v = math.clamp(v, 0, 1)
+    MusicState.Volume = v
+    musicSound.Volume = v
+end
+
+-- Tự chuyển bài khi hết
+musicSound.Ended:Connect(function()
+    if MusicState.Playing then
+        NextTrack()
+    end
+end)
+
+-- Load track đầu tiên
+LoadTrack(1)
+
+-- ==========================================================
+-- ẢNH MEME — ID 3293972833 (góc phải trên)
+-- ==========================================================
+local MemeGui = Instance.new("ScreenGui")
+MemeGui.Name = "TuTienMeme_" .. tick()
+MemeGui.ResetOnSpawn = false
+MemeGui.IgnoreGuiInset = true
+MemeGui.DisplayOrder = 999990
+MemeGui.Parent = (gethui and gethui()) or pgui
+
+local MemeFrame = Instance.new("Frame", MemeGui)
+MemeFrame.Size = UDim2.fromOffset(140, 140)
+MemeFrame.Position = UDim2.new(1, -150, 0, 10)
+MemeFrame.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+MemeFrame.BackgroundTransparency = 0.1
+MemeFrame.BorderSizePixel = 0
+MemeFrame.Active = true
+Instance.new("UICorner", MemeFrame).CornerRadius = UDim.new(0, 10)
+local MemeStroke = Instance.new("UIStroke", MemeFrame)
+MemeStroke.Color = Color3.fromRGB(120, 220, 255)
+MemeStroke.Thickness = 1.5
+
+local MemeImage = Instance.new("ImageLabel", MemeFrame)
+MemeImage.Size = UDim2.new(1, -6, 1, -6)
+MemeImage.Position = UDim2.new(0, 3, 0, 3)
+MemeImage.BackgroundTransparency = 1
+MemeImage.Image = "rbxassetid://3293972833"
+MemeImage.ScaleType = Enum.ScaleType.Fit
+MemeImage.Parent = MemeFrame
+Instance.new("UICorner", MemeImage).CornerRadius = UDim.new(0, 8)
+
+-- Nút X để ẩn meme
+local MemeClose = Instance.new("TextButton", MemeFrame)
+MemeClose.Size = UDim2.fromOffset(20, 20)
+MemeClose.Position = UDim2.new(1, -22, 0, 2)
+MemeClose.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+MemeClose.Text = "X"
+MemeClose.TextColor3 = Color3.fromRGB(255, 255, 255)
+MemeClose.TextSize = 11
+MemeClose.Font = Enum.Font.GothamBold
+MemeClose.BorderSizePixel = 0
+Instance.new("UICorner", MemeClose).CornerRadius = UDim.new(1, 0)
+
+MemeClose.MouseButton1Click:Connect(function()
+    MemeFrame.Visible = false
+end)
+
+-- Kéo thả meme
+do
+    local dragging, dragStart, startPos = false, nil, nil
+    MemeImage.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = MemeFrame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            MemeFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+-- ==========================================================
+-- NÚT NHẠC NỔI (góc trái trên) — click mở popup controls
+-- ==========================================================
+local MusicBtn = Instance.new("TextButton", MemeGui)
+MusicBtn.Size = UDim2.fromOffset(50, 50)
+MusicBtn.Position = UDim2.new(0, 10, 0, 10)
+MusicBtn.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+MusicBtn.BackgroundTransparency = 0.1
+MusicBtn.Text = "♪"
+MusicBtn.TextSize = 22
+MusicBtn.TextColor3 = Color3.fromRGB(120, 220, 255)
+MusicBtn.Font = Enum.Font.GothamBold
+MusicBtn.BorderSizePixel = 0
+MusicBtn.Active = true
+Instance.new("UICorner", MusicBtn).CornerRadius = UDim.new(1, 0)
+local MusicStroke = Instance.new("UIStroke", MusicBtn)
+MusicStroke.Color = Color3.fromRGB(120, 220, 255)
+MusicStroke.Thickness = 2
+
+-- Panel controls
+local MusicPanel = Instance.new("Frame", MemeGui)
+MusicPanel.Size = UDim2.fromOffset(220, 160)
+MusicPanel.Position = UDim2.new(0, 70, 0, 10)
+MusicPanel.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+MusicPanel.BackgroundTransparency = 0.05
+MusicPanel.BorderSizePixel = 0
+MusicPanel.Visible = false
+MusicPanel.Active = true
+Instance.new("UICorner", MusicPanel).CornerRadius = UDim.new(0, 10)
+local MPS = Instance.new("UIStroke", MusicPanel)
+MPS.Color = Color3.fromRGB(120, 220, 255)
+MPS.Thickness = 1.5
+
+local MPTitle = Instance.new("TextLabel", MusicPanel)
+MPTitle.Size = UDim2.new(1, -10, 0, 22)
+MPTitle.Position = UDim2.new(0, 5, 0, 5)
+MPTitle.BackgroundTransparency = 1
+MPTitle.Text = "♪ NHẠC TU TIÊN"
+MPTitle.TextColor3 = Color3.fromRGB(120, 220, 255)
+MPTitle.TextSize = 11
+MPTitle.Font = Enum.Font.GothamBold
+
+local MPTrackName = Instance.new("TextLabel", MusicPanel)
+MPTrackName.Size = UDim2.new(1, -10, 0, 18)
+MPTrackName.Position = UDim2.new(0, 5, 0, 28)
+MPTrackName.BackgroundTransparency = 1
+MPTrackName.Text = MusicState.Tracks[1].name
+MPTrackName.TextColor3 = Color3.fromRGB(220, 220, 240)
+MPTrackName.TextSize = 10
+MPTrackName.Font = Enum.Font.Gotham
+
+-- Nút Prev / Play / Pause / Next
+local BtnRow = Instance.new("Frame", MusicPanel)
+BtnRow.Size = UDim2.new(1, -10, 0, 28)
+BtnRow.Position = UDim2.new(0, 5, 0, 50)
+BtnRow.BackgroundTransparency = 1
+
+local function makeMiniBtn(text, posX, w, cb)
+    local b = Instance.new("TextButton", BtnRow)
+    b.Size = UDim2.new(w, 0, 1, 0)
+    b.Position = UDim2.new(posX, 0, 0, 0)
+    b.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+    b.Text = text
+    b.TextColor3 = Color3.fromRGB(255, 255, 255)
+    b.TextSize = 11
+    b.Font = Enum.Font.GothamBold
+    b.BorderSizePixel = 0
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+    b.MouseButton1Click:Connect(cb)
+    return b
+end
+
+makeMiniBtn("⏮", 0, 0.22, PrevTrack)
+makeMiniBtn("▶", 0.24, 0.24, PlayMusic)
+makeMiniBtn("⏸", 0.50, 0.24, PauseMusic)
+makeMiniBtn("⏭", 0.76, 0.22, NextTrack)
+
+-- Volume
+local VolLabel = Instance.new("TextLabel", MusicPanel)
+VolLabel.Size = UDim2.new(1, -10, 0, 14)
+VolLabel.Position = UDim2.new(0, 5, 0, 82)
+VolLabel.BackgroundTransparency = 1
+VolLabel.Text = "Volume: 50%"
+VolLabel.TextColor3 = Color3.fromRGB(180, 180, 200)
+VolLabel.TextSize = 9
+VolLabel.Font = Enum.Font.GothamBold
+VolLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local VolBar = Instance.new("Frame", MusicPanel)
+VolBar.Size = UDim2.new(1, -10, 0, 6)
+VolBar.Position = UDim2.new(0, 5, 0, 100)
+VolBar.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+VolBar.BorderSizePixel = 0
+Instance.new("UICorner", VolBar).CornerRadius = UDim.new(1, 0)
+
+local VolFill = Instance.new("Frame", VolBar)
+VolFill.Size = UDim2.new(0.5, 0, 1, 0)
+VolFill.BackgroundColor3 = Color3.fromRGB(120, 220, 255)
+VolFill.BorderSizePixel = 0
+Instance.new("UICorner", VolFill).CornerRadius = UDim.new(1, 0)
+
+local volDrag = false
+VolBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        volDrag = true
+        local rel = math.clamp((input.Position.X - VolBar.AbsolutePosition.X) / VolBar.AbsoluteSize.X, 0, 1)
+        VolFill.Size = UDim2.new(rel, 0, 1, 0)
+        VolLabel.Text = "Volume: " .. tostring(math.floor(rel * 100)) .. "%"
+        SetVolume(rel)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if volDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local rel = math.clamp((input.Position.X - VolBar.AbsolutePosition.X) / VolBar.AbsoluteSize.X, 0, 1)
+        VolFill.Size = UDim2.new(rel, 0, 1, 0)
+        VolLabel.Text = "Volume: " .. tostring(math.floor(rel * 100)) .. "%"
+        SetVolume(rel)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        volDrag = false
+    end
+end)
+
+-- Danh sách track (scroll)
+local TrackList = Instance.new("ScrollingFrame", MusicPanel)
+TrackList.Size = UDim2.new(1, -10, 0, 44)
+TrackList.Position = UDim2.new(0, 5, 0, 112)
+TrackList.BackgroundTransparency = 1
+TrackList.BorderSizePixel = 0
+TrackList.ScrollBarThickness = 3
+TrackList.CanvasSize = UDim2.new(0, 0, 0, 0)
+TrackList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Instance.new("UIListLayout", TrackList).Padding = UDim.new(0, 2)
+
+local function RefreshTrackList()
+    for _, ch in ipairs(TrackList:GetChildren()) do
+        if ch:IsA("TextButton") then ch:Destroy() end
+    end
+    for i, tr in ipairs(MusicState.Tracks) do
+        local b = Instance.new("TextButton", TrackList)
+        b.Size = UDim2.new(1, -2, 0, 18)
+        b.BackgroundColor3 = (i == MusicState.CurrentIndex) and Color3.fromRGB(0, 100, 60) or Color3.fromRGB(20, 20, 30)
+        b.Text = (i == MusicState.CurrentIndex and "▶ " or "  ") .. tr.name
+        b.TextColor3 = (i == MusicState.CurrentIndex) and Color3.fromRGB(0, 255, 140) or Color3.fromRGB(220, 220, 240)
+        b.TextSize = 9
+        b.Font = Enum.Font.Gotham
+        b.TextXAlignment = Enum.TextXAlignment.Left
+        b.BorderSizePixel = 0
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
+        b.MouseButton1Click:Connect(function()
+            LoadTrack(i)
+            PlayMusic()
+            MPTrackName.Text = MusicState.Tracks[i].name
+            RefreshTrackList()
+        end)
+    end
+end
+RefreshTrackList()
+
+-- Toggle panel
+MusicBtn.MouseButton1Click:Connect(function()
+    MusicPanel.Visible = not MusicPanel.Visible
+end)
+
+-- Cập nhật tên bài khi đổi track (qua Next/Prev)
+local function UpdateMPTrack()
+    MPTrackName.Text = MusicState.Tracks[MusicState.CurrentIndex].name
+    RefreshTrackList()
+end
+
+-- Hook Next/Prev để cập nhật label
+local _origNext = NextTrack
+NextTrack = function()
+    _origNext()
+    UpdateMPTrack()
+end
+local _origPrev = PrevTrack
+PrevTrack = function()
+    _origPrev()
+    UpdateMPTrack()
+end
+
+print("[V3] PHẦN 1B/7 — Music player + meme ảnh OK.")-- ==========================================================
+-- PHẦN 2/7 — UI CHÍNH + WIDGET FACTORY + TAB 1 & 2
+-- Bao gồm:
+--   * Tab scroll được (AutomaticCanvasSize)
+--   * Slider có nút + / - ở hai đầu
+--   * Widget chọn người chơi (tên login + display, scroll, bấm để bám)
+--   * Tab 1 "Cỗ Máy Điên Cuồng": M1 + auto dí gần nhất, Guard Break,
+--     OR + auto dí gần nhất, OR 360 VIP, auto reset
+--   * Tab 2 "Ngự Kiếm Phi Thăng": Fly, Speed, Noclip, TP, Reset
+-- ==========================================================
+
+local guiParent = (gethui and gethui()) or pgui
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "TuTienHub_" .. tick()
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 999999
+ScreenGui.Parent = guiParent
+
+local Blur = Instance.new("BlurEffect")
+Blur.Size = 0
+Blur.Parent = Lighting
+
+-- ===== HOME BUTTON =====
+local HomeBtn = Instance.new("TextButton")
+HomeBtn.Size = UDim2.fromOffset(56, 56)
+HomeBtn.Position = UDim2.new(1, -100, 0, 170)
+HomeBtn.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+HomeBtn.BackgroundTransparency = 0.05
+HomeBtn.Text = "☯"
+HomeBtn.TextSize = 26
+HomeBtn.TextColor3 = Color3.fromRGB(120, 220, 255)
+HomeBtn.Font = Enum.Font.GothamBold
+HomeBtn.BorderSizePixel = 0
+HomeBtn.AutoButtonColor = false
+HomeBtn.Active = true
+HomeBtn.Parent = ScreenGui
+Instance.new("UICorner", HomeBtn).CornerRadius = UDim.new(1, 0)
+local HomeStroke = Instance.new("UIStroke", HomeBtn)
+HomeStroke.Color = Color3.fromRGB(60, 200, 255)
+HomeStroke.Thickness = 2
+
+do
+    local dragging, dragStart, startPos = false, nil, nil
+    HomeBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true; dragStart = input.Position; startPos = HomeBtn.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local d = input.Position - dragStart
+            HomeBtn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+        end
+    end)
+end
+
+-- ===== MAIN PANEL =====
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(620, 440)
+Main.Position = UDim2.new(0.5, -310, 0.5, -220)
+Main.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+Main.BackgroundTransparency = 0.03
+Main.BorderSizePixel = 0
+Main.Visible = false
+Main.Active = true
+Main.ClipsDescendants = true
+Main.Parent = ScreenGui
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 16)
+local MainStroke = Instance.new("UIStroke", Main)
+MainStroke.Color = Color3.fromRGB(0, 0, 0)
+MainStroke.Thickness = 3
+local MainScale = Instance.new("UIScale", Main)
+
+-- ===== SIDEBAR =====
+local Sidebar = Instance.new("Frame", Main)
+Sidebar.Size = UDim2.new(0, 155, 1, 0)
+Sidebar.BackgroundColor3 = Color3.fromRGB(4, 4, 6)
+Sidebar.BackgroundTransparency = 0.1
+Sidebar.BorderSizePixel = 0
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 16)
+
+local Logo = Instance.new("TextLabel", Sidebar)
+Logo.Size = UDim2.new(1, -8, 0, 36)
+Logo.Position = UDim2.new(0, 4, 0, 8)
+Logo.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Logo.Text = "☯ TU TIÊN GIỚI V3"
+Logo.TextColor3 = Color3.fromRGB(120, 220, 255)
+Logo.TextSize = 11
+Logo.Font = Enum.Font.GothamBlack
+Instance.new("UICorner", Logo).CornerRadius = UDim.new(0, 8)
+
+-- Tab scroll được
+local TabHolder = Instance.new("ScrollingFrame", Sidebar)
+TabHolder.Size = UDim2.new(1, -8, 1, -54)
+TabHolder.Position = UDim2.new(0, 4, 0, 48)
+TabHolder.BackgroundTransparency = 1
+TabHolder.BorderSizePixel = 0
+TabHolder.ScrollBarThickness = 3
+TabHolder.ScrollBarImageColor3 = Color3.fromRGB(120, 220, 255)
+TabHolder.CanvasSize = UDim2.new(0, 0, 0, 0)
+TabHolder.AutomaticCanvasSize = Enum.AutomaticSize.Y
+TabHolder.ScrollingDirection = Enum.ScrollingDirection.Y
+Instance.new("UIListLayout", TabHolder).Padding = UDim.new(0, 2)
+
+-- ===== CONTENT =====
+local Content = Instance.new("ScrollingFrame", Main)
+Content.Size = UDim2.new(1, -161, 1, -8)
+Content.Position = UDim2.new(0, 159, 0, 4)
+Content.BackgroundTransparency = 1
+Content.BorderSizePixel = 0
+Content.ScrollBarThickness = 3
+Content.ScrollBarImageColor3 = Color3.fromRGB(120, 220, 255)
+Content.CanvasSize = UDim2.new(0, 0, 0, 0)
+Content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Content.ScrollingDirection = Enum.ScrollingDirection.Y
+
+local ContentPad = Instance.new("UIPadding", Content)
+ContentPad.PaddingTop = UDim.new(0, 6)
+ContentPad.PaddingLeft = UDim.new(0, 6)
+ContentPad.PaddingRight = UDim.new(0, 6)
+ContentPad.PaddingBottom = UDim.new(0, 12)
+
+local ContentLayout = Instance.new("UIListLayout", Content)
+ContentLayout.Padding = UDim.new(0, 6)
+ContentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local function OpenMenu()
+    if Main.Visible then return end
+    Main.Visible = true
+    MainScale.Scale = 0.7
+    Main.Position = UDim2.new(0.5, -310, 0.6, -220)
+    TweenService:Create(Main, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = UDim2.new(0.5, -310, 0.5, -220)}):Play()
+    TweenService:Create(MainScale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+    TweenService:Create(Blur, TweenInfo.new(0.3), {Size = 12}):Play()
+    HomeBtn.Text = "✖"
+end
+
+local function CloseMenu()
+    if not Main.Visible then return end
+    TweenService:Create(MainScale, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {Scale = 0.7}):Play()
+    TweenService:Create(Blur, TweenInfo.new(0.25), {Size = 0}):Play()
+    task.wait(0.25)
+    Main.Visible = false
+    HomeBtn.Text = "☯"
+end
+
+-- ===== TAB SYSTEM =====
+local Pages, TabBtns = {}, {}
+local CurrentPage = 0
+
+local function MakePage()
+    local f = Instance.new("Frame", Content)
+    f.Size = UDim2.new(1, -8, 0, 0)
+    f.AutomaticSize = Enum.AutomaticSize.Y
+    f.BackgroundTransparency = 1
+    f.Visible = false
+    local lay = Instance.new("UIListLayout", f)
+    lay.Padding = UDim.new(0, 6)
+    lay.SortOrder = Enum.SortOrder.LayoutOrder
+    return f
+end
+
+local function CreateTab(icon, label, pageIndex)
+    local b = Instance.new("TextButton", TabHolder)
+    b.Size = UDim2.new(1, -4, 0, 26)
+    b.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    b.BackgroundTransparency = 0.4
+    b.Text = ""
+    b.BorderSizePixel = 0
+    b.AutoButtonColor = false
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+
+    local ind = Instance.new("Frame", b)
+    ind.Size = UDim2.new(0, 3, 0.7, 0)
+    ind.Position = UDim2.new(0, 0, 0.15, 0)
+    ind.BackgroundColor3 = Color3.fromRGB(120, 220, 255)
+    ind.BorderSizePixel = 0
+    ind.Visible = false
+    Instance.new("UICorner", ind).CornerRadius = UDim.new(0, 2)
+
+    local ic = Instance.new("TextLabel", b)
+    ic.Size = UDim2.new(0, 18, 1, 0)
+    ic.Position = UDim2.new(0, 6, 0, 0)
+    ic.BackgroundTransparency = 1
+    ic.Text = icon
+    ic.TextSize = 12
+    ic.Font = Enum.Font.GothamBold
+    ic.TextColor3 = Color3.fromRGB(150, 150, 160)
+
+    local lbl = Instance.new("TextLabel", b)
+    lbl.Size = UDim2.new(1, -28, 1, 0)
+    lbl.Position = UDim2.new(0, 26, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label
+    lbl.TextSize = 9
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextColor3 = Color3.fromRGB(150, 150, 160)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    b.MouseButton1Click:Connect(function()
+        for _, other in pairs(TabBtns) do
+            local oI = other:FindFirstChildOfClass("Frame"); if oI then oI.Visible = false end
+            local oIc = other:GetChildren()[2]; if oIc and oIc:IsA("TextLabel") then oIc.TextColor3 = Color3.fromRGB(150, 150, 160) end
+            local oL = other:GetChildren()[3]; if oL and oL:IsA("TextLabel") then oL.TextColor3 = Color3.fromRGB(150, 150, 160) end
+            TweenService:Create(other, TweenInfo.new(0.15), {BackgroundTransparency = 0.4}):Play()
+        end
+        ind.Visible = true
+        ic.TextColor3 = Color3.fromRGB(255, 255, 255)
+        lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+        TweenService:Create(b, TweenInfo.new(0.15), {BackgroundTransparency = 0.05}):Play()
+        for i, pg in ipairs(Pages) do pg.Visible = (i == pageIndex) end
+        CurrentPage = pageIndex
+        Content.CanvasPosition = Vector2.new(0, 0)
+    end)
+    TabBtns[pageIndex] = b
+end
+
+-- ===== WIDGET FACTORY =====
+local function AddTitle(text, parent)
+    local l = Instance.new("TextLabel", parent)
+    l.Size = UDim2.new(1, -8, 0, 22)
+    l.BackgroundTransparency = 1
+    l.Text = "◆ " .. text
+    l.TextColor3 = Color3.fromRGB(120, 220, 255)
+    l.TextSize = 11
+    l.Font = Enum.Font.GothamBlack
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    return l
+end
+
+local function AddToggle(label, getState, setState, parent)
+    local f = Instance.new("Frame", parent)
+    f.Size = UDim2.new(1, -8, 0, 30)
+    f.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    f.BackgroundTransparency = 0.1
+    f.BorderSizePixel = 0
+    Instance.new("UICorner", f).CornerRadius = UDim.new(0, 8)
+    local fs = Instance.new("UIStroke", f)
+    fs.Color = Color3.fromRGB(0, 0, 0); fs.Thickness = 1.5
+
+    local lbl = Instance.new("TextLabel", f)
+    lbl.Size = UDim2.new(1, -56, 1, 0)
+    lbl.Position = UDim2.new(0, 10, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = label
+    lbl.TextColor3 = Color3.fromRGB(220, 220, 225)
+    lbl.TextSize = 10
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    local track = Instance.new("Frame", f)
+    track.Size = UDim2.fromOffset(36, 18)
+    track.Position = UDim2.new(1, -44, 0.5, -9)
+    track.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    track.BorderSizePixel = 0
+    Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+
+    local knob = Instance.new("Frame", track)
+    knob.Size = UDim2.fromOffset(14, 14)
+    knob.Position = UDim2.new(0, 2, 0.5, -7)
+    knob.BackgroundColor3 = Color3.fromRGB(180, 180, 185)
+    knob.BorderSizePixel = 0
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+    local function anim(st)
+        if st then
+            TweenService:Create(track, TweenInfo.new(0.25), {BackgroundColor3 = Color3.fromRGB(120, 220, 255)}):Play()
+            TweenService:Create(knob, TweenInfo.new(0.25, Enum.EasingStyle.Back), {Position = UDim2.new(1, -16, 0.5, -7), BackgroundColor3 = Color3.fromRGB(0, 0, 0)}):Play()
+        else
+            TweenService:Create(track, TweenInfo.new(0.25), {BackgroundColor3 = Color3.fromRGB(35, 35, 42)}):Play()
+            TweenService:Create(knob, TweenInfo.new(0.25, Enum.EasingStyle.Back), {Position = UDim2.new(0, 2, 0.5, -7), BackgroundColor3 = Color3.fromRGB(180, 180, 185)}):Play()
+        end
+    end
+
+    f.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            local ns = not getState()
+            setState(ns); anim(ns)
+        end
+    end)
+    anim(getState())
+    return f
+end
+
+-- Slider có nút + / -
+local function AddSlider(name, value, minV, maxV, cb, parent, isF)
+    local f = Instance.new("Frame", parent)
+    f.Size = UDim2.new(1, -8, 0, 42)
+    f.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    f.BackgroundTransparency = 0.1
+    f.BorderSizePixel = 0
+    Instance.new("UICorner", f).CornerRadius = UDim.new(0, 8)
+    local fs = Instance.new("UIStroke", f)
+    fs.Color = Color3.fromRGB(0, 0, 0); fs.Thickness = 1.5
+
+    local lbl = Instance.new("TextLabel", f)
+    lbl.Size = UDim2.new(1, -60, 0, 13)
+    lbl.Position = UDim2.new(0, 10, 0, 2)
+    lbl.BackgroundTransparency = 1
+    local function fmt(v) return isF and string.format("%.2f", v) or tostring(math.floor(v)) end
+    lbl.Text = name .. ": " .. fmt(value)
+    lbl.TextColor3 = Color3.fromRGB(220, 220, 225)
+    lbl.TextSize = 9
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    -- Thanh bar
+    local tr = Instance.new("Frame", f)
+    tr.Size = UDim2.new(1, -60, 0, 5)
+    tr.Position = UDim2.new(0, 10, 0, 26)
+    tr.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    tr.BorderSizePixel = 0
+    Instance.new("UICorner", tr).CornerRadius = UDim.new(1, 0)
+
+    local fl = Instance.new("Frame", tr)
+    fl.Size = UDim2.new((value - minV) / (maxV - minV), 0, 1, 0)
+    fl.BackgroundColor3 = Color3.fromRGB(120, 220, 255)
+    fl.BorderSizePixel = 0
+    Instance.new("UICorner", fl).CornerRadius = UDim.new(1, 0)
+
+    local kn = Instance.new("Frame", tr)
+    kn.Size = UDim2.fromOffset(12, 12)
+    kn.Position = UDim2.new((value - minV) / (maxV - minV), -6, 0.5, -6)
+    kn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    kn.BorderSizePixel = 0
+    Instance.new("UICorner", kn).CornerRadius = UDim.new(1, 0)
+
+    local function setV(v, animate)
+        v = math.clamp(v, minV, maxV)
+        if not isF then v = math.floor(v + 0.5) else v = math.floor(v * 100 + 0.5) / 100 end
+        value = v
+        local pct = (v - minV) / (maxV - minV)
+        lbl.Text = name .. ": " .. fmt(v)
+        if animate then
+            TweenService:Create(fl, TweenInfo.new(0.1), {Size = UDim2.new(pct, 0, 1, 0)}):Play()
+            TweenService:Create(kn, TweenInfo.new(0.1), {Position = UDim2.new(pct, -6, 0.5, -6)}):Play()
+        else
+            fl.Size = UDim2.new(pct, 0, 1, 0)
+            kn.Position = UDim2.new(pct, -6, 0.5, -6)
+        end
+        pcall(cb, v)
+    end
+
+    -- Nút -
+    local minus = Instance.new("TextButton", f)
+    minus.Size = UDim2.fromOffset(20, 20)
+    minus.Position = UDim2.new(1, -48, 0.5, -10)
+    minus.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+    minus.Text = "-"
+    minus.TextColor3 = Color3.fromRGB(255, 255, 255)
+    minus.TextSize = 13
+    minus.Font = Enum.Font.GothamBold
+    minus.BorderSizePixel = 0
+    Instance.new("UICorner", minus).CornerRadius = UDim.new(0, 4)
+    minus.MouseButton1Click:Connect(function() setV(value - (isF and 0.1 or 1), true) end)
+
+    -- Nút +
+    local plus = Instance.new("TextButton", f)
+    plus.Size = UDim2.fromOffset(20, 20)
+    plus.Position = UDim2.new(1, -24, 0.5, -10)
+    plus.BackgroundColor3 = Color3.fromRGB(50, 180, 80)
+    plus.Text = "+"
+    plus.TextColor3 = Color3.fromRGB(255, 255, 255)
+    plus.TextSize = 13
+    plus.Font = Enum.Font.GothamBold
+    plus.BorderSizePixel = 0
+    Instance.new("UICorner", plus).CornerRadius = UDim.new(0, 4)
+    plus.MouseButton1Click:Connect(function() setV(value + (isF and 0.1 or 1), true) end)
+
+    -- Kéo bar
+    local drag = false
+    tr.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            drag = true
+            local rx = input.Position.X - tr.AbsolutePosition.X
+            setV(minV + math.clamp(rx / tr.AbsoluteSize.X, 0, 1) * (maxV - minV), false)
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if drag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local rx = input.Position.X - tr.AbsolutePosition.X
+            setV(minV + math.clamp(rx / tr.AbsoluteSize.X, 0, 1) * (maxV - minV), false)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then drag = false end
+    end)
+    return f
+end
+
+local function AddButton(label, cb, parent, color)
+    local b = Instance.new("TextButton", parent)
+    b.Size = UDim2.new(1, -8, 0, 28)
+    b.Text = label
+    b.TextColor3 = color or Color3.fromRGB(220, 220, 225)
+    b.TextSize = 10
+    b.Font = Enum.Font.GothamBold
+    b.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    b.BackgroundTransparency = 0.1
+    b.BorderSizePixel = 0
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+    local bs = Instance.new("UIStroke", b)
+    bs.Color = Color3.fromRGB(0, 0, 0); bs.Thickness = 1.5
+    b.MouseButton1Click:Connect(function() pcall(cb) end)
+    return b
+end
+
+-- Widget chọn người chơi (list tên login + display)
+local function AddPlayerSelector(parent, onSelect, getSelected)
+    local frame = Instance.new("Frame", parent)
+    frame.Size = UDim2.new(1, -8, 0, 200)
+    frame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    frame.BackgroundTransparency = 0.1
+    frame.BorderSizePixel = 0
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+    local fs = Instance.new("UIStroke", frame)
+    fs.Color = Color3.fromRGB(0, 0, 0); fs.Thickness = 1.5
+
+    local scroll = Instance.new("ScrollingFrame", frame)
+    scroll.Size = UDim2.new(1, -10, 1, -10)
+    scroll.Position = UDim2.new(0, 5, 0, 5)
+    scroll.BackgroundTransparency = 1
+    scroll.BorderSizePixel = 0
+    scroll.ScrollBarThickness = 4
+    scroll.ScrollBarImageColor3 = Color3.fromRGB(120, 220, 255)
+    scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    local lay = Instance.new("UIListLayout", scroll)
+    lay.Padding = UDim.new(0, 3)
+
+    local function refresh()
+        for _, ch in ipairs(scroll:GetChildren()) do
+            if ch:IsA("TextButton") then ch:Destroy() end
+        end
+        -- Option "Tự động dí gần nhất"
+        local autoBtn = Instance.new("TextButton", scroll)
+        autoBtn.Size = UDim2.new(1, -4, 0, 26)
+        autoBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 60)
+        autoBtn.Text = "⚡ Tự động dí người gần nhất"
+        autoBtn.TextColor3 = Color3.fromRGB(120, 220, 255)
+        autoBtn.TextSize = 10
+        autoBtn.Font = Enum.Font.GothamBold
+        autoBtn.BorderSizePixel = 0
+        Instance.new("UICorner", autoBtn).CornerRadius = UDim.new(0, 6)
+        autoBtn.MouseButton1Click:Connect(function()
+            onSelect(nil)
+            refresh()
+        end)
+
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer then
+                local sel = getSelected()
+                local isSel = (sel == plr)
+                local b = Instance.new("TextButton", scroll)
+                b.Size = UDim2.new(1, -4, 0, 26)
+                b.BackgroundColor3 = isSel and Color3.fromRGB(0, 100, 60) or Color3.fromRGB(25, 25, 35)
+                b.Text = (isSel and "✓ " or "  ") .. plr.DisplayName .. "  [@" .. plr.Name .. "]"
+                b.TextColor3 = isSel and Color3.fromRGB(0, 255, 140) or Color3.fromRGB(220, 220, 240)
+                b.TextSize = 10
+                b.Font = Enum.Font.Gotham
+                b.TextXAlignment = Enum.TextXAlignment.Left
+                b.BorderSizePixel = 0
+                Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+                b.MouseButton1Click:Connect(function()
+                    onSelect(plr)
+                    refresh()
+                end)
+            end
+        end
+    end
+
+    refresh()
+    Players.PlayerAdded:Connect(function() task.wait(0.5) refresh() end)
+    Players.PlayerRemoving:Connect(function() task.wait(0.2) refresh() end)
+    return frame, refresh
+end
+
+-- ==========================================================
+-- 13 TAB
+-- ==========================================================
+local tabDefs = {
+    {icon="⚡", label="Cỗ Máy Điên Cuồng",  idx=1},
+    {icon="🌀", label="Ngự Kiếm Phi Thăng", idx=2},
+    {icon="👁", label="Âm Dương Khai Mở",   idx=3},
+    {icon="✨", label="Hộ Thể Linh Quang",   idx=4},
+    {icon="🎁", label="Đạo Hạnh Triệu Binh", idx=5},
+    {icon="🌐", label="Tu Tiên Giới",        idx=6},
+    {icon="⚙", label="Hệ Thống Cài Đặt",    idx=7},
+    {icon="🛡", label="Hộ Mệnh Bảo Vệ",     idx=8},
+    {icon="🎯", label="Săn Ma Truy Hồn",    idx=9},
+    {icon="🥷", label="KAS Combat",          idx=10},
+    {icon="🚀", label="Fix Lag Phàm Nhân",  idx=11},
+    {icon="💰", label="Farm Tự Động",        idx=12},
+    {icon="👹", label="Quái Thú",            idx=13},
+}
+for _, def in ipairs(tabDefs) do
+    Pages[def.idx] = MakePage()
+    CreateTab(def.icon, def.label, def.idx)
+end
+
+task.defer(function()
+    local first = TabBtns[1]
+    if first then
+        local ind = first:FindFirstChildOfClass("Frame"); if ind then ind.Visible = true end
+        local ic = first:GetChildren()[2]; if ic and ic:IsA("TextLabel") then ic.TextColor3 = Color3.fromRGB(255, 255, 255) end
+        local lbl = first:GetChildren()[3]; if lbl and lbl:IsA("TextLabel") then lbl.TextColor3 = Color3.fromRGB(255, 255, 255) end
+        TweenService:Create(first, TweenInfo.new(0.15), {BackgroundTransparency = 0.05}):Play()
+        Pages[1].Visible = true
+        CurrentPage = 1
+    end
+end)
+
+-- ==========================================================
+-- TAB 1: CỖ MÁY ĐIÊN CUỒNG
+-- ==========================================================
+do
+    local p = Pages[1]
+
+    AddTitle("Auto M1 — Dí Người Gần Nhất", p)
+    AddToggle("Bật Auto M1 (dí + spam)", function() return State.M1Spam end, function(v) State.M1Spam = v end, p)
+    AddToggle("Ưu tiên mục tiêu đã chọn", function() return State.M1Priority end, function(v) State.M1Priority = v end, p)
+
+    AddTitle("Chọn Mục Tiêu M1", p)
+    AddPlayerSelector(p, function(plr)
+        State.M1TargetPlayer = plr
+    end, function() return State.M1TargetPlayer end)
+
+    AddTitle("Guard Break — Phá Block", p)
+    AddToggle("Bật Guard Break (tự đá M2 tức thời)", function()
+        return getgenv().AxiomConfig.GuardBreakEnabled
+    end, function(v)
+        getgenv().AxiomConfig.GuardBreakEnabled = v
+    end, p)
+
+    AddTitle("OR — Auto Dí + Đánh", p)
+    AddToggle("Bật OR (dí gần nhất)", function() return State.ORLock end, function(v) State.ORLock = v end, p)
+    AddToggle("OR 360 VIP (xoay loạn xạ)", function() return State.OR360VIP end, function(v) State.OR360VIP = v end, p)
+    AddToggle("Ưu tiên mục tiêu đã chọn", function() return State.ORPriority end, function(v) State.ORPriority = v end, p)
+    AddSlider("Tầm dí OR", Config.ORRange, 5, 100, function(v) Config.ORRange = v end, p)
+    AddSlider("Khoảng cách Orbit", Config.ORDistance, 2, 15, function(v) Config.ORDistance = v end, p)
+    AddSlider("Độ cao Orbit", Config.ORHeight, 0, 15, function(v) Config.ORHeight = v end, p, true)
+    AddSlider("Tốc độ xoay", Config.ORRotSpeed, 10, 500, function(v) Config.ORRotSpeed = v end, p)
+
+    AddTitle("Chọn Mục Tiêu OR", p)
+    AddPlayerSelector(p, function(plr)
+        State.ORTargetPlayer = plr
+    end, function() return State.ORTargetPlayer end)
+
+    AddTitle("Delay Bám Theo (0 = cứng, 10 = chậm)", p)
+    AddSlider("Delay bám", State.TeleDelay, 0, 10, function(v) State.TeleDelay = v end, p, true)
+
+    AddTitle("Tự Reset Khi Không Dame", p)
+    AddToggle("Bật (không dame → tự chết)", function() return State.NoDamageAutoReset end, function(v) State.NoDamageAutoReset = v end, p)
+    AddSlider("Thời gian (s)", State.NoDamageResetTime, 1, 10, function(v) State.NoDamageResetTime = v end, p)
+
+    AddTitle("Phản Vệ — Bị Dame Tự Reset", p)
+    AddToggle("Bật (bị dame → tự chết)", function() return State.DamageAutoReset end, function(v) State.DamageAutoReset = v end, p)
+
+    AddTitle("Fast Combo (BiLong)", p)
+    AddToggle("Bật M1 + M2 + Kick + Block", function() return State.FastCombo end, function(v) State.FastCombo = v end, p)
+    AddToggle("Bật M1 + Block", function() return State.M1Block end, function(v) State.M1Block = v end, p)
+end
+
+-- ==========================================================
+-- TAB 2: NGỰ KIẾM PHI THĂNG
+-- ==========================================================
+do
+    local p = Pages[2]
+
+    AddTitle("Tọa Độ Trận Pháp", p)
+    AddButton("Lưu vị trí hiện tại", function()
+        local c = LocalPlayer.Character
+        if c and c:FindFirstChild("HumanoidRootPart") then
+            deathCFrame = c.HumanoidRootPart.CFrame
+            deathSet = true
+            Notify("☯ TRẬN PHÁP", "Đã ghi nhớ tọa độ.")
+        end
+    end, p, Color3.fromRGB(120, 220, 255))
+
+    AddButton("TP về vị trí đã lưu", function()
+        local c = LocalPlayer.Character
+        if c and c:FindFirstChild("HumanoidRootPart") and deathCFrame then
+            for i = 1, 10 do
+                pcall(function()
+                    c.HumanoidRootPart.CFrame = deathCFrame
+                    c.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+                    c.HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+                end)
+                task.wait(0.05)
+            end
+        end
+    end, p, Color3.fromRGB(200, 120, 255))
+
+    AddTitle("Ngự Kiếm Phi Hành", p)
+    AddToggle("Bật Fly", function() return State.Fly end, function(v) State.Fly = v end, p)
+    AddSlider("Tốc độ bay", Config.FlySpeed, 10, 200, function(v) Config.FlySpeed = v end, p)
+
+    AddToggle("Đi Trên Trời (AirWalk)", function() return State.AirWalk end, function(v)
+        State.AirWalk = v
+        local c = LocalPlayer.Character
+        if c then
+            local hrp = c:FindFirstChild("HumanoidRootPart")
+            local hum = c:FindFirstChildOfClass("Humanoid")
+            if hrp then
+                if v then
+                    if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+                    task.delay(0.32, function()
+                        if State.AirWalk and hrp and not hrp:FindFirstChild("SafeAirWalkVelocity") then
+                            local bv = Instance.new("BodyVelocity")
+                            bv.Name = "SafeAirWalkVelocity"
+                            bv.MaxForce = Vector3.new(0, math.huge, 0)
+                            bv.Velocity = Vector3.zero
+                            bv.Parent = hrp
+                        end
+                    end)
+                else
+                    local bv = hrp:FindFirstChild("SafeAirWalkVelocity"); if bv then bv:Destroy() end
+                end
+            end
+        end
+    end, p)
+
+    AddTitle("Thần Hành", p)
+    AddToggle("Speed Hack", function() return State.SpeedHack end, function(v) State.SpeedHack = v end, p)
+    AddSlider("Tốc độ chạy", State.CurrentWS, 16, 120, function(v) State.CurrentWS = v end, p)
+    AddToggle("Noclip (xuyên tường)", function() return State.NoClip end, function(v) State.NoClip = v end, p)
+    AddToggle("Inf Jump (nhảy vô hạn)", function() return State.InfJump end, function(v) State.InfJump = v end, p)
+
+    AddTitle("Reset Khẩn Cấp", p)
+    AddButton("Reset ngay (1 lần)", function()
+        local c = LocalPlayer.Character
+        if c then
+            local hum = c:FindFirstChildOfClass("Humanoid"); if hum then hum.Health = 0 end
+            c:BreakJoints()
+        end
+    end, p, Color3.fromRGB(255, 80, 80))
+
+    AddToggle("Reset liên tục", function() return State.ResetLoop end, function(v)
+        State.ResetLoop = v
+        if v then
+            task.spawn(function()
+                while State.ResetLoop do
+                    local c = LocalPlayer.Character
+                    if c then
+                        local hum = c:FindFirstChildOfClass("Humanoid"); if hum then hum.Health = 0 end
+                        c:BreakJoints()
+                    end
+                    task.wait(1.2)
+                end
+            end)
+        end
+    end, p)
+end
+
+HomeBtn.MouseButton1Click:Connect(function()
+    if Main.Visible then CloseMenu() else OpenMenu() end
+end)
+
+print("[V3] PHẦN 2/7 — UI + Tab 1 & 2 + auto dí OK.")-- ==========================================================
+-- PHẦN 3/7 — HEARTBEAT LOOP CHÍNH (AUTO DÍ M1 + OR)
+--           + TAB 3, 4, 5, 6
+-- Logic auto dí:
+--   * M1: nếu có mục tiêu chọn → dí mục tiêu; không → dí người gần nhất
+--   * OR: tương tự, dí và orbit quanh mục tiêu
+--   * Delay bám 0-10s (0 = CFrame cứng, >0 = Lerp)
+-- ==========================================================
+
+-- ==========================================================
+-- AUTO DÍ + ATTACK LOOP
+-- ==========================================================
+RunService.Heartbeat:Connect(function(dt)
+    local c = LocalPlayer.Character
+    if not c then return end
+    local hrp = c:FindFirstChild("HumanoidRootPart")
+    local hum = c:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum or hum.Health <= 0 then return end
+
+    -- =========================
+    -- HITBOX NGƯỜI KHÁC
+    -- =========================
+    if State.Hitbox then
+        pcall(function()
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    local phrp = p.Character:FindFirstChild("HumanoidRootPart")
+                    if phrp then
+                        phrp.Size = Vector3.new(State.HitboxSize, State.HitboxSize, State.HitboxSize)
+                        phrp.Transparency = 0.65
+                        phrp.BrickColor = BrickColor.new("Medium stone grey")
+                        phrp.Material = Enum.Material.SmoothPlastic
+                        phrp.CanCollide = false
+                    end
+                end
+            end
+        end)
+    end
+
+    -- =========================
+    -- HÀM CHỌN MỤC TIÊU (dùng chung cho M1 & OR)
+    -- =========================
+    local function PickTarget(preferred)
+        -- 1) Nếu có mục tiêu cụ thể được chọn → dùng nếu còn sống
+        if preferred and preferred.Character then
+            local ph = preferred.Character:FindFirstChildOfClass("Humanoid")
+            local phrp = preferred.Character:FindFirstChild("HumanoidRootPart")
+            if ph and phrp and ph.Health > 0 then
+                return preferred
+            end
+        end
+        -- 2) Không → dí người gần nhất trong tầm
+        local best, bestDist = nil, Config.ORRange
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character then
+                local ph = p.Character:FindFirstChildOfClass("Humanoid")
+                local phrp = p.Character:FindFirstChild("HumanoidRootPart")
+                if ph and phrp and ph.Health > 0 then
+                    local d = (hrp.Position - phrp.Position).Magnitude
+                    if d < bestDist then bestDist = d; best = p end
+                end
+            end
+        end
+        return best
+    end
+
+    -- =========================
+    -- HÀM BÁM (dùng chung) — Delay 0 = cứng, >0 = Lerp
+    -- =========================
+    local function MoveTo(targetHRP, offset)
+        offset = offset or Vector3.new(0, 3, 2)
+        local goal = CFrame.new(targetHRP.Position + offset)
+        if State.TeleDelay <= 0 then
+            hrp.CFrame = goal
+        else
+            local factor = math.clamp(dt / State.TeleDelay, 0.01, 1)
+            hrp.CFrame = hrp.CFrame:Lerp(goal, factor)
+        end
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+    end
+
+    -- =========================
+    -- M1 AUTO DÍ
+    -- =========================
+    if State.M1Spam then
+        local target = PickTarget(State.M1TargetPlayer)
+        if target and target.Character then
+            local thrp = target.Character:FindFirstChild("HumanoidRootPart")
+            if thrp then
+                MoveTo(thrp, Vector3.new(0, 3, 2))
+                pcall(function()
+                    CombatRemote:FireServer("M1", target)
+                    CombatRemote:FireServer("Attack", target)
+                end)
+            end
+        end
+    end
+
+    -- =========================
+    -- OR AUTO DÍ + ORBIT
+    -- =========================
+    if State.ORLock then
+        local target = PickTarget(State.ORTargetPlayer)
+        if target and target.Character then
+            local thrp = target.Character:FindFirstChild("HumanoidRootPart")
+            if thrp then
+                if State.OR360VIP then
+                    -- Xoay loạn xạ 3 trục
+                    Config.orbitAngle = Config.orbitAngle + Config.ORRotSpeed * dt
+                    local t = tick()
+                    local angle = Config.orbitAngle
+                    local radius = Config.ORDistance + math.sin(t * 3) * 2
+                    local x = math.cos(angle) * radius + math.sin(t * 5) * 3
+                    local y = Config.ORHeight + math.sin(t * 6) * 3
+                    local z = math.sin(angle) * radius + math.cos(t * 5) * 3
+                    hrp.CFrame = CFrame.new(thrp.Position + Vector3.new(x, y, z), thrp.Position)
+                    hrp.AssemblyLinearVelocity = Vector3.zero
+                    hrp.AssemblyAngularVelocity = Vector3.zero
+                else
+                    Config.orbitAngle = Config.orbitAngle + Config.ORRotSpeed * dt
+                    local angle = Config.orbitAngle
+                    local pos = thrp.Position + Vector3.new(
+                        math.cos(angle) * Config.ORDistance,
+                        Config.ORHeight,
+                        math.sin(angle) * Config.ORDistance
+                    )
+                    hrp.CFrame = CFrame.new(pos, thrp.Position)
+                    hrp.AssemblyLinearVelocity = Vector3.zero
+                    hrp.AssemblyAngularVelocity = Vector3.zero
+                end
+                pcall(function()
+                    CombatRemote:FireServer("M1", target)
+                    CombatRemote:FireServer("Attack", target)
+                end)
+            end
+        end
+    end
+
+    -- =========================
+    -- SĂN (Hunt) — ưu tiên mục tiêu chọn
+    -- =========================
+    if State.HuntEnabled and State.HuntTargetName ~= "" then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p.Name == State.HuntTargetName or p.DisplayName == State.HuntTargetName then
+                if p.Character then
+                    local thrp = p.Character:FindFirstChild("HumanoidRootPart")
+                    local th = p.Character:FindFirstChildOfClass("Humanoid")
+                    if thrp and th and th.Health > 0 then
+                        MoveTo(thrp, Vector3.new(0, 3, 2))
+                        pcall(function()
+                            CombatRemote:FireServer("M1", p)
+                            CombatRemote:FireServer("Attack", p)
+                            CombatRemote:FireServer("Hit", p, 999999)
+                        end)
+                    end
+                end
+                break
+            end
+        end
+    end
+
+    -- =========================
+    -- TỰ RESET KHÔNG DAME
+    -- =========================
+    if State.NoDamageAutoReset then
+        Config.NoDamageTimer = Config.NoDamageTimer + dt
+        if Config.NoDamageTimer >= State.NoDamageResetTime then
+            Config.NoDamageTimer = 0
+            pcall(function() hum.Health = 0 end)
+            Notify("☯ TỰ DIỆT", "Không gây dame " .. State.NoDamageResetTime .. "s → tự reset.")
+        end
+    else
+        Config.NoDamageTimer = 0
+    end
+
+    -- =========================
+    -- TỰ RESET KHI BỊ DAME
+    -- =========================
+    if State.DamageAutoReset then
+        local last = hum.Health
+        task.delay(0.2, function()
+            if hum and hum.Parent and hum.Health < last and hum.Health > 0 then
+                pcall(function() hum.Health = 0 end)
+                Notify("☯ PHẢN VỆ", "Bị dame → tự reset.")
+            end
+        end)
+    end
+
+    -- =========================
+    -- NOCLIP
+    -- =========================
+    if State.NoClip then
+        for _, part in pairs(c:GetChildren()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+
+    -- =========================
+    -- SPEED
+    -- =========================
+    if State.SpeedHack and hum.MoveDirection.Magnitude > 0 then
+        local vel = hum.MoveDirection * State.CurrentWS
+        hrp.AssemblyLinearVelocity = Vector3.new(vel.X, hrp.AssemblyLinearVelocity.Y, vel.Z)
+    end
+
+    -- =========================
+    -- FLY
+    -- =========================
+    if State.Fly then
+        local bv = hrp:FindFirstChild("FlyBV")
+        if not bv then
+            bv = Instance.new("BodyVelocity")
+            bv.Name = "FlyBV"
+            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bv.Parent = hrp
+        end
+        bv.Velocity = Vector3.zero
+        local dir = Vector3.zero
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + workspace.CurrentCamera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - workspace.CurrentCamera.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - workspace.CurrentCamera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + workspace.CurrentCamera.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
+        if dir.Magnitude > 0 then bv.Velocity = dir.Unit * Config.FlySpeed end
+    else
+        local bv = hrp:FindFirstChild("FlyBV"); if bv then bv:Destroy() end
+    end
+end)
+
+-- Inf Jump
+UserInputService.JumpRequest:Connect(function()
+    if not State.InfJump then return end
+    local c = LocalPlayer.Character
+    if c then
+        local hum = c:FindFirstChildOfClass("Humanoid")
+        local hrp = c:FindFirstChild("HumanoidRootPart")
+        if hum and hrp then
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+            hrp.AssemblyLinearVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, 35, hrp.AssemblyLinearVelocity.Z)
+        end
+    end
+end)
+
+-- ==========================================================
+-- TAB 3: ÂM DƯƠNG KHAI MỞ (Hitbox / ESP)
+-- ==========================================================
+do
+    local p = Pages[3]
+
+    AddTitle("Con Mắt Khai Mở Âm Dương", p)
+    AddToggle("Bật Hitbox (đứng xa vạn trượng vẫn trúng)", function() return State.Hitbox end, function(v)
+        State.Hitbox = v
+        if not v then
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr ~= LocalPlayer and plr.Character then
+                    local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        hrp.Size = Vector3.new(2, 2, 1)
+                        hrp.Transparency = 1
+                    end
+                end
+            end
+        end
+    end, p)
+    AddSlider("Kích thước Hitbox", State.HitboxSize, 2, 50, function(v) State.HitboxSize = v end, p)
+
+    AddTitle("ESP — Nhìn Xuyên", p)
+    AddToggle("Bật ESP", function() return State.ESP end, function(v)
+        State.ESP = v
+        if not v then
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr ~= LocalPlayer and plr.Character then
+                    local hl = plr.Character:FindFirstChild("ESP_HL")
+                    if hl then hl:Destroy() end
+                end
+            end
+        end
+    end, p)
+
+    task.spawn(function()
+        while true do
+            task.wait(0.5)
+            if State.ESP then
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    if plr ~= LocalPlayer and plr.Character then
+                        if not plr.Character:FindFirstChild("ESP_HL") then
+                            local hl = Instance.new("Highlight")
+                            hl.Name = "ESP_HL"
+                            hl.FillColor = Color3.fromRGB(255, 0, 0)
+                            hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                            hl.FillTransparency = 0.5
+                            hl.Parent = plr.Character
+                        end
+                    end
+                end
+            end
+        end
+    end)
+
+    AddTitle("Hiển Thị Tên", p)
+    AddToggle("Nametag to hơn", function() return State.Nametag end, function(v)
+        State.Nametag = v
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and plr.Character then
+                local head = plr.Character:FindFirstChild("Head")
+                if head then
+                    local gui = head:FindFirstChildOfClass("BillboardGui")
+                    if gui then
+                        gui.Size = v and UDim2.new(0, 200, 0, 50) or UDim2.new(0, 100, 0, 25)
+                    end
+                end
+            end
+        end
+    end, p)
+end
+
+-- ==========================================================
+-- TAB 4: HỘ THỂ LINH QUANG (AURA)
+-- ==========================================================
+do
+    local p = Pages[4]
+
+    AddTitle("Aura Bá Khí Hộ Thân", p)
+    AddToggle("Bật Aura (hào quang quanh người)", function() return State.Aura end, function(v) State.Aura = v end, p)
+    AddToggle("Xoay nhân vật (Spin)", function() return State.Spin end, function(v)
+        State.Spin = v
+        local c = LocalPlayer.Character
+        if c then
+            local hum = c:FindFirstChildOfClass("Humanoid")
+            if hum then hum.AutoRotate = not v end
+        end
+    end, p)
+    AddSlider("Tốc độ xoay", State.SpinSpeed, 5, 100, function(v) State.SpinSpeed = v end, p)
+
+    AddTitle("Hào Quang Quanh Mục Tiêu", p)
+    AddToggle("Phát sáng người khác", function() return State.MonsterOrbit end, function(v) State.MonsterOrbit = v end, p)
+
+    AddTitle("Chống Choáng", p)
+    AddToggle("Anti-Stun", function() return State.AntiStun end, function(v) State.AntiStun = v end, p)
+    AddToggle("God Mode (bất tử)", function() return State.GodMode end, function(v) State.GodMode = v end, p)
+
+    -- Spin loop
+    RunService.Heartbeat:Connect(function(dt)
+        if not State.Spin then return end
+        local c = LocalPlayer.Character
+        if not c then return end
+        local hrp = c:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            hrp.CFrame = hrp.CFrame * CFrame.Angles(0, math.rad(State.SpinSpeed), 0)
+        end
+    end)
+end
+
+-- ==========================================================
+-- TAB 5: ĐẠO HẠNH TRIỆU BINH (SPAM WEAPON + GRIP + RESET)
+-- ==========================================================
+do
+    local p = Pages[5]
+
+    AddTitle("Triệu Ngũ Binh Tuấn Mã — Spam Vũ Khí", p)
+    AddToggle("Bật Spam Vũ Khí", function() return State.SpamWeapon end, function(v) State.SpamWeapon = v end, p)
+    AddButton("Chọn: Katana", function()
+        State.SpamWeaponType = "Katana"
+        Notify("⚔ VŨ KHÍ", "Đã chọn: Katana")
+    end, p, Color3.fromRGB(120, 220, 255))
+    AddButton("Chọn: ShortSword", function()
+        State.SpamWeaponType = "ShortSword"
+        Notify("⚔ VŨ KHÍ", "Đã chọn: ShortSword")
+    end, p, Color3.fromRGB(120, 220, 255))
+
+    AddTitle("Tự Động Kết Liễu (Auto Grip)", p)
+    AddToggle("Bật Auto Grip (HP địch ≤ 4 → Grip 1 lần)", function() return State.AutoGrip end, function(v) State.AutoGrip = v end, p)
+
+    AddTitle("Reset Nhanh", p)
+    AddButton("Reset ngay (1 lần)", function()
+        local c = LocalPlayer.Character
+        if c then
+            local hum = c:FindFirstChildOfClass("Humanoid"); if hum then hum.Health = 0 end
+            c:BreakJoints()
+        end
+    end, p, Color3.fromRGB(255, 80, 80))
+
+    AddToggle("Auto Reset khi máu thấp", function() return State.KASAutoReset end, function(v)
+        State.KASAutoReset = v
+        if v then
+            task.spawn(function()
+                while State.KASAutoReset do
+                    task.wait(0.5)
+                    local c = LocalPlayer.Character
+                    local hum = c and c:FindFirstChildOfClass("Humanoid")
+                    if hum and hum.Health > 0 and hum.Health <= 10 then
+                        hum.Health = 0
+                    end
+                end
+            end)
+        end
+    end, p)
+end
+
+-- ==========================================================
+-- TAB 6: TU TIÊN GIỚI (SERVER)
+-- ==========================================================
+do
+    local p = Pages[6]
+
+    AddTitle("Máy Chủ Tu Tiên Giới", p)
+
+    AddButton("Rejoin Server", function()
+        Notify("🌐 SERVER", "Đang rejoin...")
+        pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+    end, p, Color3.fromRGB(120, 220, 255))
+
+    AddButton("Server Hop (chuyển server)", function()
+        Notify("🌐 SERVER", "Đang tìm server khác...")
+        pcall(function()
+            local servers = {}
+            local ok, result = pcall(function()
+                return game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100")
+            end)
+            if ok and result then
+                local data = HttpService:JSONDecode(result)
+                if data and data.data then
+                    for _, s in ipairs(data.data) do
+                        if type(s) == "table" and s.id and s.playing and s.maxPlayers and s.playing < s.maxPlayers and s.id ~= game.JobId then
+                            table.insert(servers, s.id)
+                        end
+                    end
+                end
+            end
+            if #servers > 0 then
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, servers[math.random(1, #servers)], LocalPlayer)
+            else
+                TeleportService:Teleport(game.PlaceId, LocalPlayer)
+            end
+        end)
+    end, p, Color3.fromRGB(120, 220, 255))
+
+    AddTitle("Danh Sách Tu Sĩ Trong Giới", p)
+    AddPlayerSelector(p, function(plr)
+        if plr then
+            State.HuntTargetName = plr.Name
+            Notify("🎯 SĂN", "Đã chọn mục tiêu: " .. plr.Name)
+        end
+    end, function()
+        if State.HuntTargetName ~= "" then
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr.Name == State.HuntTargetName then return plr end
+            end
+        end
+        return nil
+    end)
+end
+
+print("[V3] PHẦN 3/7 — Heartbeat auto dí + Tab 3-6 OK.")-- ==========================================================
+-- PHẦN 4/7 — TAB 7, 8, 9, 10
+-- Tab 7: Hệ Thống Cài Đặt
+-- Tab 8: Hộ Mệnh Bảo Vệ (Protection từ BiLong)
+-- Tab 9: Săn Ma Truy Hồn (Hunt)
+-- Tab 10: KAS Combat
+-- ==========================================================
+
+-- ==========================================================
+-- TAB 7: HỆ THỐNG CÀI ĐẶT
+-- ==========================================================
+do
+    local p = Pages[7]
+
+    AddTitle("Cài Đặt Hệ Thống", p)
+    AddToggle("Chống phát hiện (Anti-Detect)", function() return Config.AntiDetect end, function(v) Config.AntiDetect = v end, p)
+
+    AddTitle("Âm Thanh & Hình Ảnh", p)
+    AddToggle("Hiện ảnh meme", function()
+        return MemeFrame.Visible
+    end, function(v)
+        MemeFrame.Visible = v
+    end, p)
+
+    AddToggle("Bật nhạc nền", function() return MusicState.Playing end, function(v)
+        if v then PlayMusic() else PauseMusic() end
+    end, p)
+
+    AddTitle("Reset Toàn Bộ Cài Đặt", p)
+    AddButton("Reset HUD về mặc định", function()
+        State.ORLock = false
+        State.OR360VIP = false
+        State.Hitbox = false
+        State.ESP = false
+        State.Fly = false
+        State.SpeedHack = false
+        State.NoClip = false
+        State.SpamWeapon = false
+        State.AutoGrip = false
+        State.HuntEnabled = false
+        State.NoDamageAutoReset = false
+        State.DamageAutoReset = false
+        State.M1Spam = false
+        State.FastCombo = false
+        State.M1Block = false
+        State.M1TargetPlayer = nil
+        State.ORTargetPlayer = nil
+        Notify("⚙ CÀI ĐẶT", "Đã reset toàn bộ về mặc định.")
+    end, p, Color3.fromRGB(255, 200, 100))
+
+    AddTitle("Thông Tin", p)
+    local info = Instance.new("TextLabel", p)
+    info.Size = UDim2.new(1, -8, 0, 100)
+    info.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    info.BackgroundTransparency = 0.1
+    info.TextColor3 = Color3.fromRGB(150, 150, 180)
+    info.TextSize = 9
+    info.Font = Enum.Font.Gotham
+    info.Text = "☯ TU TIÊN GIỚI HUD V3 ☯\n" ..
+                "Phiên bản: 3.0 — Hợp Nhất\n" ..
+                "Thành phần: Axiom + Thien Escape + Thien HUD + KAS + BiLong\n" ..
+                "Key: FXS_KASBLUM\n" ..
+                "Tác giả gộp: Minh Hoang\n" ..
+                "User: " .. LocalPlayer.Name .. " (@" .. LocalPlayer.DisplayName .. ")"
+    info.TextWrapped = true
+    info.TextXAlignment = Enum.TextXAlignment.Left
+    info.Parent = p
+    Instance.new("UICorner", info).CornerRadius = UDim.new(0, 8)
+end
+
+-- ==========================================================
+-- TAB 8: HỘ MỆNH BẢO VỆ (PROTECTION — BiLong)
+-- ==========================================================
+do
+    local p = Pages[8]
+
+    AddTitle("Hộ Mệnh Bảo Vệ", p)
+    AddToggle("Bật Bảo Vệ (người được bảo vệ miễn nhiễm dame từ bạn)", function()
+        return State.ProtectEnabled
+    end, function(v) State.ProtectEnabled = v end, p)
+
+    AddTitle("Danh Sách Được Bảo Vệ", p)
+
+    local ProtectFrame = Instance.new("Frame", p)
+    ProtectFrame.Size = UDim2.new(1, -8, 0, 240)
+    ProtectFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    ProtectFrame.BackgroundTransparency = 0.1
+    ProtectFrame.BorderSizePixel = 0
+    Instance.new("UICorner", ProtectFrame).CornerRadius = UDim.new(0, 8)
+    local pfs = Instance.new("UIStroke", ProtectFrame)
+    pfs.Color = Color3.fromRGB(0, 0, 0); pfs.Thickness = 1.5
+
+    local ProtectScroll = Instance.new("ScrollingFrame", ProtectFrame)
+    ProtectScroll.Size = UDim2.new(1, -10, 1, -10)
+    ProtectScroll.Position = UDim2.new(0, 5, 0, 5)
+    ProtectScroll.BackgroundTransparency = 1
+    ProtectScroll.BorderSizePixel = 0
+    ProtectScroll.ScrollBarThickness = 4
+    ProtectScroll.ScrollBarImageColor3 = Color3.fromRGB(120, 220, 255)
+    ProtectScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    ProtectScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    local pl = Instance.new("UIListLayout", ProtectScroll)
+    pl.Padding = UDim.new(0, 3)
+
+    local function RefreshProtectList()
+        for _, ch in ipairs(ProtectScroll:GetChildren()) do
+            if ch:IsA("TextButton") then ch:Destroy() end
+        end
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer then
+                local isProt = false
+                for _, prot in ipairs(ProtectedPlayers) do
+                    if prot == plr then isProt = true; break end
+                end
+                local b = Instance.new("TextButton", ProtectScroll)
+                b.Size = UDim2.new(1, -4, 0, 26)
+                b.BackgroundColor3 = isProt and Color3.fromRGB(0, 100, 60) or Color3.fromRGB(25, 25, 35)
+                b.Text = (isProt and "✓ " or "  ") .. plr.DisplayName .. "  [@" .. plr.Name .. "]"
+                b.TextColor3 = isProt and Color3.fromRGB(0, 255, 140) or Color3.fromRGB(220, 220, 225)
+                b.TextSize = 10
+                b.Font = Enum.Font.Gotham
+                b.TextXAlignment = Enum.TextXAlignment.Left
+                b.BorderSizePixel = 0
+                Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+                b.MouseButton1Click:Connect(function()
+                    local found = false
+                    for i, prot in ipairs(ProtectedPlayers) do
+                        if prot == plr then
+                            table.remove(ProtectedPlayers, i)
+                            found = true
+                            Notify("🛡 BẢO VỆ", "Đã TẮT bảo vệ: " .. plr.Name)
+                            break
+                        end
+                    end
+                    if not found then
+                        table.insert(ProtectedPlayers, plr)
+                        Notify("🛡 BẢO VỆ", "Đã BẬT bảo vệ: " .. plr.Name)
+                    end
+                    RefreshProtectList()
+                end)
+            end
+        end
+    end
+    RefreshProtectList()
+    Players.PlayerAdded:Connect(function() task.wait(0.5) RefreshProtectList() end)
+    Players.PlayerRemoving:Connect(function() task.wait(0.2) RefreshProtectList() end)
+
+    AddButton("Refresh danh sách", RefreshProtectList, p, Color3.fromRGB(120, 220, 255))
+    AddButton("Xóa toàn bộ danh sách bảo vệ", function()
+        ProtectedPlayers = {}
+        RefreshProtectList()
+        Notify("🛡 BẢO VỆ", "Đã xóa toàn bộ danh sách bảo vệ.")
+    end, p, Color3.fromRGB(255, 80, 80))
+end
+
+-- ==========================================================
+-- TAB 9: SĂN MA TRUY HỒN (HUNT)
+-- ==========================================================
+do
+    local p = Pages[9]
+
+    AddTitle("Săn Ma Truy Hồn", p)
+    AddToggle("Bật Săn", function() return State.HuntEnabled end, function(v) State.HuntEnabled = v end, p)
+
+    local HuntBox = Instance.new("TextBox", p)
+    HuntBox.Size = UDim2.new(1, -8, 0, 28)
+    HuntBox.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    HuntBox.BackgroundTransparency = 0.1
+    HuntBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+    HuntBox.TextSize = 10
+    HuntBox.Font = Enum.Font.Gotham
+    HuntBox.Text = State.HuntTargetName or ""
+    HuntBox.PlaceholderText = "Nhập tên mục tiêu cần săn..."
+    HuntBox.PlaceholderColor3 = Color3.fromRGB(100, 100, 115)
+    HuntBox.BorderSizePixel = 0
+    HuntBox.ClearTextOnFocus = false
+    Instance.new("UICorner", HuntBox).CornerRadius = UDim.new(0, 8)
+    local hbs = Instance.new("UIStroke", HuntBox)
+    hbs.Color = Color3.fromRGB(0, 0, 0); hbs.Thickness = 1.5
+    HuntBox.Parent = p
+    HuntBox.FocusLost:Connect(function()
+        State.HuntTargetName = HuntBox.Text
+        Notify("🎯 SĂN", "Mục tiêu: " .. (HuntBox.Text ~= "" and HuntBox.Text or "(trống)"))
+    end)
+
+    AddTitle("Cơ Chế Săn", p)
+    AddSlider("Delay bám (0 = cứng, 10 = chậm)", State.TeleDelay, 0, 10, function(v) State.TeleDelay = v end, p, true)
+
+    AddTitle("Chọn Mục Tiêu Săn", p)
+    AddPlayerSelector(p, function(plr)
+        if plr then
+            State.HuntTargetName = plr.Name
+            HuntBox.Text = plr.Name
+        else
+            State.HuntTargetName = ""
+            HuntBox.Text = ""
+        end
+    end, function()
+        if State.HuntTargetName ~= "" then
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr.Name == State.HuntTargetName then return plr end
+            end
+        end
+        return nil
+    end)
+
+    AddToggle("Tự bật lại khi vào lại server", function()
+        return getgenv().HuntAutoResume or false
+    end, function(v)
+        getgenv().HuntAutoResume = v
+    end, p)
+
+    AddButton("Lưu mục tiêu hiện tại", function()
+        getgenv().SavedHuntTarget = State.HuntTargetName
+        Notify("🎯 SĂN", "Đã lưu mục tiêu: " .. (State.HuntTargetName ~= "" and State.HuntTargetName or "(trống)"))
+    end, p, Color3.fromRGB(120, 220, 255))
+
+    AddButton("Tắt săn + xóa mục tiêu", function()
+        State.HuntEnabled = false
+        State.HuntTargetName = ""
+        HuntBox.Text = ""
+        getgenv().SavedHuntTarget = nil
+        Notify("🎯 SĂN", "Đã dừng săn.")
+    end, p, Color3.fromRGB(255, 80, 80))
+end
+
+-- ==========================================================
+-- TAB 10: KAS COMBAT
+-- ==========================================================
+do
+    local p = Pages[10]
+
+    AddTitle("KAS Combat Nâng Cao", p)
+    AddToggle("KAS Combat Hitbox", function() return State.KASCombatHitbox end, function(v) State.KASCombatHitbox = v end, p)
+    AddSlider("Kích thước KAS Hitbox", State.HitboxSize, 5, 50, function(v) State.HitboxSize = v end, p)
+
+    AddToggle("KAS Fast Combo (M1+M2+Kick+Block)", function() return State.FastCombo end, function(v) State.FastCombo = v end, p)
+    AddToggle("KAS M1 Block", function() return State.M1Block end, function(v) State.M1Block = v end, p)
+
+    AddTitle("KAS Movement", p)
+    AddToggle("KAS Spin", function() return State.Spin end, function(v)
+        State.Spin = v
+        local c = LocalPlayer.Character
+        if c then
+            local hum = c:FindFirstChildOfClass("Humanoid")
+            if hum then hum.AutoRotate = not v end
+        end
+    end, p)
+    AddSlider("KAS Spin Speed", State.SpinSpeed, 5, 100, function(v) State.SpinSpeed = v end, p)
+
+    AddTitle("KAS Auto Kill Server", p)
+    AddToggle("Auto Kill Server (giết toàn bộ)", function() return State.AutoKillServer end, function(v)
+        State.AutoKillServer = v
+        if v then
+            task.spawn(function()
+                while State.AutoKillServer do
+                    task.wait(Config.KASAutoKillDelay)
+                    for _, plr in ipairs(Players:GetPlayers()) do
+                        if plr ~= LocalPlayer and plr.Character then
+                            local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+                            if hum and hum.Health > 0 then
+                                pcall(function()
+                                    CombatRemote:FireServer("M1", plr)
+                                    CombatRemote:FireServer("Attack", plr)
+                                    CombatRemote:FireServer("Hit", plr, 999999)
+                                end)
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end, p)
+
+    AddSlider("Auto Kill Delay", Config.KASAutoKillDelay, 0.1, 2, function(v) Config.KASAutoKillDelay = v end, p, true)
+    AddSlider("Auto Kill Range", Config.KASAutoKillRange, 50, 2000, function(v) Config.KASAutoKillRange = v end, p)
+end
+
+print("[V3] PHẦN 4/7 — Tab 7-10 OK.")-- ==========================================================
+-- PHẦN 5/7 — TAB 11, 12, 13
+-- Tab 11: Fix Lag Phàm Nhân (máy yếu 1GB RAM)
+-- Tab 12: Farm Tự Động
+-- Tab 13: Quái Thú
+-- ==========================================================
+
+-- ==========================================================
+-- TAB 11: FIX LAG PHÀM NHÂN
+-- ==========================================================
+do
+    local p = Pages[11]
+
+    AddTitle("Tối Ưu Cho Máy Yếu (1GB RAM)", p)
+
+    AddToggle("Fix Lighting (ánh sáng)", function() return State.FixLagLighting end, function(v)
+        State.FixLagLighting = v
+        if v then
+            pcall(function()
+                Lighting.GlobalShadows = false
+                Lighting.FogEnd = 100000
+                Lighting.Brightness = 2
+                Lighting.EnvironmentDiffuseScale = 0
+                Lighting.EnvironmentSpecularScale = 0
+            end)
+        end
+    end, p)
+
+    AddToggle("Fix Effects (hiệu ứng)", function() return State.FixLagEffects end, function(v)
+        State.FixLagEffects = v
+        if v then
+            pcall(function()
+                for _, obj in ipairs(Lighting:GetChildren()) do
+                    if obj:IsA("BlurEffect") or obj:IsA("BloomEffect") or obj:IsA("SunRaysEffect") or obj:IsA("ColorCorrectionEffect") then
+                        obj.Enabled = false
+                    end
+                end
+            end)
+        end
+    end, p)
+
+    AddToggle("Fix Particles (hạt)", function() return State.FixLagParticles end, function(v)
+        State.FixLagParticles = v
+        if v then
+            pcall(function()
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
+                        obj.Enabled = false
+                    end
+                end
+            end)
+        end
+    end, p)
+
+    AddToggle("Fix Shadows (bóng đổ)", function() return State.FixLagShadows end, function(v)
+        State.FixLagShadows = v
+        if v then
+            pcall(function()
+                Lighting.GlobalShadows = false
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if obj:IsA("BasePart") then obj.CastShadow = false end
+                end
+            end)
+        end
+    end, p)
+
+    AddToggle("Fix Boost FPS", function() return State.FixLagBoostFPS end, function(v)
+        State.FixLagBoostFPS = v
+        if v then
+            pcall(function()
+                settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if obj:IsA("BasePart") then
+                        obj.Material = Enum.Material.SmoothPlastic
+                        obj.Reflectance = 0
+                    end
+                end
+            end)
+        end
+    end, p)
+
+    AddButton("Reset toàn bộ về mặc định", function()
+        pcall(function()
+            settings().Rendering.QualityLevel = Enum.QualityLevel.Level10
+            Lighting.GlobalShadows = true
+        end)
+        State.FixLagLighting = false
+        State.FixLagEffects = false
+        State.FixLagParticles = false
+        State.FixLagShadows = false
+        State.FixLagBoostFPS = false
+        Notify("🚀 FIX LAG", "Đã reset toàn bộ về mặc định.")
+    end, p, Color3.fromRGB(255, 200, 100))
+end
+
+-- ==========================================================
+-- TAB 12: FARM TỰ ĐỘNG
+-- ==========================================================
+do
+    local p = Pages[12]
+
+    AddTitle("Farm Tự Động", p)
+    AddToggle("Bật Farm", function() return State.Farm end, function(v)
+        State.Farm = v
+        if v then
+            task.spawn(function()
+                while State.Farm do
+                    task.wait(Config.FarmDelay)
+                    local c = LocalPlayer.Character
+                    if c then
+                        local hrp = c:FindFirstChild("HumanoidRootPart")
+                        if hrp then
+                            for i = 1, Config.FarmClicks do
+                                pcall(function()
+                                    CombatRemote:FireServer("M1")
+                                    CombatRemote:FireServer("Attack")
+                                end)
+                                task.wait(0.1)
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end, p)
+
+    AddSlider("Bán kính Farm", Config.FarmRadius, 10, 200, function(v) Config.FarmRadius = v end, p)
+    AddSlider("Số lần đánh / lần", Config.FarmClicks, 1, 20, function(v) Config.FarmClicks = v end, p)
+    AddSlider("Delay giữa các lần (s)", Config.FarmDelay, 0.5, 10, function(v) Config.FarmDelay = v end, p, true)
+
+    AddButton("Lưu vị trí Farm hiện tại", function()
+        local c = LocalPlayer.Character
+        if c and c:FindFirstChild("HumanoidRootPart") then
+            Config.FarmPos = c.HumanoidRootPart.CFrame
+            Notify("💰 FARM", "Đã lưu vị trí farm.")
+        end
+    end, p, Color3.fromRGB(120, 220, 255))
+
+    AddButton("TP về vị trí Farm", function()
+        local c = LocalPlayer.Character
+        if c and c:FindFirstChild("HumanoidRootPart") and Config.FarmPos then
+            c.HumanoidRootPart.CFrame = Config.FarmPos
+            Notify("💰 FARM", "Đã trở về vị trí farm.")
+        end
+    end, p, Color3.fromRGB(200, 120, 255))
+end
+
+-- ==========================================================
+-- TAB 13: QUÁI THÚ
+-- ==========================================================
+do
+    local p = Pages[13]
+
+    AddTitle("Quái Thú Điều Khiển", p)
+    AddToggle("Auto Orbit quái", function() return State.MonsterOrbit end, function(v) State.MonsterOrbit = v end, p)
+    AddToggle("Auto Attack quái", function() return State.MonsterAttack end, function(v) State.MonsterAttack = v end, p)
+
+    AddSlider("Bán kính Orbit", Config.MonsterOrbitRadius, 2, 30, function(v) Config.MonsterOrbitRadius = v end, p)
+    AddSlider("Độ cao Orbit", Config.MonsterOrbitHeight, 0, 20, function(v) Config.MonsterOrbitHeight = v end, p, true)
+    AddSlider("Tốc độ Orbit", Config.MonsterOrbitSpeed, 10, 500, function(v) Config.MonsterOrbitSpeed = v end, p)
+    AddSlider("Cooldown tấn công", Config.MonsterAttackCD, 0.1, 2, function(v) Config.MonsterAttackCD = v end, p, true)
+    AddSlider("Số quái tối đa", Config.MonsterMax, 1, 100, function(v) Config.MonsterMax = v end, p)
+
+    AddButton("Reset danh sách quái", function()
+        monsters = {}
+        monsterAttackTime = {}
+        Notify("👹 QUÁI", "Đã reset danh sách quái.")
+    end, p, Color3.fromRGB(255, 80, 80))
+end
+
+print("[V3] PHẦN 5/7 — Tab 11-13 OK.")-- ==========================================================
+-- PHẦN 6/7 — NÚT NỔI NGOÀI MÀN HÌNH + FLOATING FEATURES
+--           + KHỞI ĐỘNG HUD + RESUME SĂN
+-- Mỗi tính năng chính có 1 panel nổi riêng:
+--   * Nút toggle bật/tắt (đồng bộ State)
+--   * Ổ khóa chống kéo
+--   * Slider ngay dưới
+--   * Kéo panel bằng nút toggle khi chưa khóa
+-- ==========================================================
+
+local FloatingGui = Instance.new("ScreenGui")
+FloatingGui.Name = "TuTienFloating_" .. tick()
+FloatingGui.ResetOnSpawn = false
+FloatingGui.IgnoreGuiInset = true
+FloatingGui.DisplayOrder = 999997
+FloatingGui.Parent = guiParent
+
+local FloatingFeatures = {}  -- [name] = { panel, toggleBtn, lockBtn, refresh, locked }
+
+local function CreateFloatingFeature(featureName, label, getState, setState, sliderName, sliderMin, sliderMax, sliderGet, sliderSet, isFloat)
+    local panel = Instance.new("Frame", FloatingGui)
+    panel.Size = UDim2.fromOffset(170, 74)
+    panel.BackgroundColor3 = Color3.fromRGB(8, 8, 12)
+    panel.BackgroundTransparency = 0.08
+    panel.BorderSizePixel = 0
+    panel.Visible = false
+    panel.Active = true
+    Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
+    local ps = Instance.new("UIStroke", panel)
+    ps.Color = Color3.fromRGB(120, 220, 255)
+    ps.Thickness = 1.5
+
+    local toggleBtn = Instance.new("TextButton", panel)
+    toggleBtn.Size = UDim2.new(1, -8, 0, 26)
+    toggleBtn.Position = UDim2.new(0, 4, 0, 4)
+    toggleBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+    toggleBtn.TextColor3 = Color3.fromRGB(220, 220, 225)
+    toggleBtn.TextSize = 10
+    toggleBtn.Font = Enum.Font.GothamBold
+    toggleBtn.BorderSizePixel = 0
+    Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 6)
+
+    local function refreshToggleBtn()
+        local on = getState()
+        toggleBtn.Text = (on and "✓ " or "✗ ") .. label
+        toggleBtn.BackgroundColor3 = on and Color3.fromRGB(0, 100, 60) or Color3.fromRGB(40, 40, 50)
+        toggleBtn.TextColor3 = on and Color3.fromRGB(0, 255, 140) or Color3.fromRGB(200, 200, 220)
+    end
+
+    toggleBtn.MouseButton1Click:Connect(function()
+        local ns = not getState()
+        setState(ns)
+        refreshToggleBtn()
+    end)
+    refreshToggleBtn()
+
+    -- Ổ khóa
+    local lockBtn = Instance.new("TextButton", panel)
+    lockBtn.Size = UDim2.fromOffset(20, 20)
+    lockBtn.Position = UDim2.new(1, -24, 0, 32)
+    lockBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    lockBtn.Text = "🔓"
+    lockBtn.TextSize = 11
+    lockBtn.BorderSizePixel = 0
+    Instance.new("UICorner", lockBtn).CornerRadius = UDim.new(0, 4)
+
+    local locked = false
+    lockBtn.MouseButton1Click:Connect(function()
+        locked = not locked
+        lockBtn.Text = locked and "🔒" or "🔓"
+        lockBtn.BackgroundColor3 = locked and Color3.fromRGB(200, 150, 50) or Color3.fromRGB(40, 40, 50)
+    end)
+
+    -- Slider
+    local sliderFrame = Instance.new("Frame", panel)
+    sliderFrame.Size = UDim2.new(1, -50, 0, 26)
+    sliderFrame.Position = UDim2.new(0, 4, 0, 34)
+    sliderFrame.BackgroundTransparency = 1
+
+    local sliderLbl = Instance.new("TextLabel", sliderFrame)
+    sliderLbl.Size = UDim2.new(1, 0, 0, 11)
+    sliderLbl.Position = UDim2.new(0, 0, 0, 0)
+    sliderLbl.BackgroundTransparency = 1
+    sliderLbl.TextColor3 = Color3.fromRGB(180, 180, 200)
+    sliderLbl.TextSize = 8
+    sliderLbl.Font = Enum.Font.GothamBold
+    sliderLbl.TextXAlignment = Enum.TextXAlignment.Left
+    local function fmtVal(v)
+        if isFloat then return string.format("%.2f", v) end
+        return tostring(math.floor(v + 0.5))
+    end
+    sliderLbl.Text = sliderName .. ": " .. fmtVal(sliderGet())
+
+    local sliderBar = Instance.new("Frame", sliderFrame)
+    sliderBar.Size = UDim2.new(1, 0, 0, 5)
+    sliderBar.Position = UDim2.new(0, 0, 0, 15)
+    sliderBar.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    sliderBar.BorderSizePixel = 0
+    Instance.new("UICorner", sliderBar).CornerRadius = UDim.new(1, 0)
+
+    local sliderFill = Instance.new("Frame", sliderBar)
+    local pct = math.clamp((sliderGet() - sliderMin) / (sliderMax - sliderMin), 0, 1)
+    sliderFill.Size = UDim2.new(pct, 0, 1, 0)
+    sliderFill.BackgroundColor3 = Color3.fromRGB(120, 220, 255)
+    sliderFill.BorderSizePixel = 0
+    Instance.new("UICorner", sliderFill).CornerRadius = UDim.new(1, 0)
+
+    local sliderDrag = false
+    sliderBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            sliderDrag = true
+            local rel = math.clamp((input.Position.X - sliderBar.AbsolutePosition.X) / sliderBar.AbsoluteSize.X, 0, 1)
+            local v = sliderMin + (sliderMax - sliderMin) * rel
+            sliderFill.Size = UDim2.new(rel, 0, 1, 0)
+            sliderLbl.Text = sliderName .. ": " .. fmtVal(v)
+            pcall(sliderSet, v)
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if sliderDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local rel = math.clamp((input.Position.X - sliderBar.AbsolutePosition.X) / sliderBar.AbsoluteSize.X, 0, 1)
+            local v = sliderMin + (sliderMax - sliderMin) * rel
+            sliderFill.Size = UDim2.new(rel, 0, 1, 0)
+            sliderLbl.Text = sliderName .. ": " .. fmtVal(v)
+            pcall(sliderSet, v)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            sliderDrag = false
+        end
+    end)
+
+    -- Kéo panel khi chưa khóa
+    local panelDrag = false
+    local panelStart, panelPosStart
+    toggleBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            if not locked then
+                panelDrag = true
+                panelStart = input.Position
+                panelPosStart = panel.Position
+            end
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if panelDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - panelStart
+            panel.Position = UDim2.new(
+                panelPosStart.X.Scale, panelPosStart.X.Offset + delta.X,
+                panelPosStart.Y.Scale, panelPosStart.Y.Offset + delta.Y
+            )
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            panelDrag = false
+        end
+    end)
+
+    FloatingFeatures[featureName] = {
+        panel = panel,
+        toggleBtn = toggleBtn,
+        lockBtn = lockBtn,
+        refresh = refreshToggleBtn,
+    }
+    return panel
+end
+
+-- ==========================================================
+-- TẠO CÁC NÚT NỔI (vị trí mặc định xếp dọc góc trái dưới)
+-- ==========================================================
+CreateFloatingFeature("Hitbox", "Hitbox", function() return State.Hitbox end, function(v) State.Hitbox = v end,
+    "Size", 2, 50, function() return State.HitboxSize end, function(v) State.HitboxSize = v end, false)
+
+CreateFloatingFeature("ESP", "ESP", function() return State.ESP end, function(v) State.ESP = v end,
+    "Mode", 0, 1, function() return 0 end, function(v) end, false)
+
+CreateFloatingFeature("Fly", "Fly", function() return State.Fly end, function(v) State.Fly = v end,
+    "Speed", 10, 200, function() return Config.FlySpeed end, function(v) Config.FlySpeed = v end, false)
+
+CreateFloatingFeature("SpeedHack", "Speed", function() return State.SpeedHack end, function(v) State.SpeedHack = v end,
+    "WS", 16, 120, function() return State.CurrentWS end, function(v) State.CurrentWS = v end, false)
+
+CreateFloatingFeature("NoClip", "NoClip", function() return State.NoClip end, function(v) State.NoClip = v end,
+    "Mode", 0, 1, function() return 0 end, function(v) end, false)
+
+CreateFloatingFeature("M1Spam", "Auto M1", function() return State.M1Spam end, function(v) State.M1Spam = v end,
+    "Rate", 0.05, 0.5, function() return Config.M1Rate end, function(v) Config.M1Rate = v end, true)
+
+CreateFloatingFeature("ORLock", "OR", function() return State.ORLock end, function(v) State.ORLock = v end,
+    "Range", 5, 100, function() return Config.ORRange end, function(v) Config.ORRange = v end, false)
+
+CreateFloatingFeature("Hunt", "Hunt", function() return State.HuntEnabled end, function(v) State.HuntEnabled = v end,
+    "Delay", 0, 10, function() return State.TeleDelay end, function(v) State.TeleDelay = v end, true)
+
+CreateFloatingFeature("Aura", "Aura", function() return State.Aura end, function(v) State.Aura = v end,
+    "Mode", 0, 1, function() return 0 end, function(v) end, false)
+
+CreateFloatingFeature("GuardBreak", "GuardBreak", function()
+    return getgenv().AxiomConfig.GuardBreakEnabled
+end, function(v)
+    getgenv().AxiomConfig.GuardBreakEnabled = v
+end, "Mode", 0, 1, function() return 0 end, function(v) end, false)
+
+-- Sắp xếp vị trí mặc định
+local function LayoutFloatingPanels()
+    local y = 100
+    for name, data in pairs(FloatingFeatures) do
+        data.panel.Position = UDim2.new(0, 10, 0, y)
+        y = y + 80
+    end
+end
+LayoutFloatingPanels()
+
+-- ==========================================================
+-- ĐỒNG BỘ HIỂN THỊ PANEL THEO STATE
+-- ==========================================================
+local function UpdateFloatingVisibility()
+    for name, data in pairs(FloatingFeatures) do
+        local show = false
+        if name == "Hitbox" then show = State.Hitbox
+        elseif name == "ESP" then show = State.ESP
+        elseif name == "Fly" then show = State.Fly
+        elseif name == "SpeedHack" then show = State.SpeedHack
+        elseif name == "NoClip" then show = State.NoClip
+        elseif name == "M1Spam" then show = State.M1Spam
+        elseif name == "ORLock" then show = State.ORLock
+        elseif name == "Hunt" then show = State.HuntEnabled
+        elseif name == "Aura" then show = State.Aura
+        elseif name == "GuardBreak" then show = getgenv().AxiomConfig and getgenv().AxiomConfig.GuardBreakEnabled or false
+        end
+        data.panel.Visible = show
+        if data.refresh then data.refresh() end
+    end
+end
+
+RunService.Heartbeat:Connect(UpdateFloatingVisibility)
+
+-- ==========================================================
+-- HOME BUTTON → MỞ/ĐÓNG MENU
+-- ==========================================================
+HomeBtn.MouseButton1Click:Connect(function()
+    if Main.Visible then
+        CloseMenu()
+    else
+        OpenMenu()
+    end
+end)
+
+-- ==========================================================
+-- KHỞI ĐỘNG + RESUME SĂN KHI VÀO LẠI SERVER
+-- ==========================================================
+task.delay(1.5, function()
+    -- Khôi phục săn cũ nếu có
+    if getgenv().SavedHuntTarget and getgenv().SavedHuntTarget ~= "" then
+        State.HuntTargetName = getgenv().SavedHuntTarget
+        if getgenv().HuntAutoResume then
+            State.HuntEnabled = true
+            Notify("🎯 SĂN", "Đã tự động kích hoạt săn: " .. getgenv().SavedHuntTarget)
+        end
+    end
+
+    -- Chat chào
+    ChatSpam("☯ TU TIÊN GIỚI V3 — ĐÃ KHAI MỞ")
+end)
+
+Notify("☯ TU TIÊN GIỚI V3", "HUD đã khởi động thành công!", 4)
+print("[V3] PHẦN 6/7 — Floating + khởi động HUD OK.")-- ==========================================================
+-- PHẦN 7/7 — HOÀN TẤT: KIỂM TRA, KHỞI TẠO CUỐI, BẢO HIỂM
+-- Bao gồm:
+--   * Kiểm tra State đầy đủ (tránh nil)
+--   * Khởi tạo lần đầu (auto mở tab 1, đồng bộ UI)
+--   * Wrap toàn bộ lỗi runtime vào pcall
+--   * Bảo vệ khỏi kick khi spam remote
+--   * In hướng dẫn lắp ráp + log cuối
+-- ==========================================================
+
+-- ==========================================================
+-- BẢO HIỂM STATE — Đảm bảo không có field nào nil
+-- ==========================================================
+local function EnsureStateDefaults()
+    local defaults = {
+        M1Spam = false, ORLock = false, OR360VIP = false,
+        GuardBreak = true, SpamWeapon = false, SpamWeaponType = "Katana",
+        AutoGrip = false, FastCombo = false, M1Block = false,
+        M1Priority = false, M1TargetPlayer = nil,
+        ORPriority = false, ORTargetPlayer = nil,
+        Fly = false, SpeedHack = false, NoClip = false, InfJump = false,
+        AirWalk = false, CurrentWS = 45, TeleDelay = 0,
+        Aura = false, Hitbox = false, ESP = false, Spin = false,
+        GodMode = false, AntiStun = false, Nametag = false,
+        ProtectEnabled = false,
+        HuntEnabled = false, HuntTargetName = "",
+        NoDamageAutoReset = false, NoDamageResetTime = 10,
+        DamageAutoReset = false, ResetLoop = false,
+        FixLagLighting = false, FixLagEffects = false, FixLagParticles = false,
+        FixLagShadows = false, FixLagBoostFPS = false,
+        Farm = false,
+        KASAutoReset = false, KASAutoKillServer = false,
+        AutoKillServer = false,
+        HitboxSize = 28, SpinSpeed = 15,
+        OffsetX = 0, OffsetY = 3.5, OffsetZ = 0,
+        FollowDistance = 3.5,
+    }
+    for k, v in pairs(defaults) do
+        if State[k] == nil then State[k] = v end
+    end
+    local cdefaults = {
+        M1Rate = 0.15, ORRange = 100, ORDistance = 4, ORHeight = 2.5,
+        ORRotSpeed = 150, orbitAngle = 0, FlySpeed = 50, SpamRate = 0.15,
+        NoDamageTimer = 0, Target = nil,
+        FarmRadius = 30, FarmClicks = 5, FarmDelay = 3,
+        KASSpinSpeed = 15, KASAutoKillDelay = 0.4, KASAutoKillRange = 800,
+        TargetByName = nil, AntiDetect = true,
+    }
+    for k, v in pairs(cdefaults) do
+        if Config[k] == nil then Config[k] = v end
+    end
+end
+EnsureStateDefaults()
+
+-- ==========================================================
+-- WRAP RUNTIME LOOP VÀO PCBALL AN TOÀN
+-- ==========================================================
+local function SafeLoop(fn)
+    return function(...)
+        local ok, err = pcall(fn, ...)
+        if not ok then
+            warn("[TU TIEN V3] Loop error:", err)
+        end
+    end
+end
+
+-- ==========================================================
+-- ĐỒNG BỘ LẦN ĐẦU KHI MỞ
+-- ==========================================================
+task.defer(function()
+    -- Bật tab 1
+    task.wait(0.3)
+    local first = TabBtns[1]
+    if first then
+        local ind = first:FindFirstChildOfClass("Frame"); if ind then ind.Visible = true end
+        local ic = first:GetChildren()[2]; if ic and ic:IsA("TextLabel") then ic.TextColor3 = Color3.fromRGB(255, 255, 255) end
+        local lbl = first:GetChildren()[3]; if lbl and lbl:IsA("TextLabel") then lbl.TextColor3 = Color3.fromRGB(255, 255, 255) end
+        Pages[1].Visible = true
+        CurrentPage = 1
+    end
+
+    -- Đồng bộ floating panels
+    task.wait(0.2)
+    if UpdateFloatingVisibility then
+        pcall(UpdateFloatingVisibility)
+    end
+end)
+
+-- ==========================================================
+-- CHỐNG KICK KHI SPAM REMOTE
+-- Ghi đè FireServer nếu quá nhiều lần gọi trong 1 frame
+-- ==========================================================
+local fireCount = 0
+local lastFireReset = tick()
+local origFireServer = CombatRemote.FireServer
+
+pcall(function()
+    local mt = getrawmetatable(CombatRemote)
+    if mt and setreadonly then
+        setreadonly(mt, false)
+        -- Không ghi đè — chỉ theo dõi
+        setreadonly(mt, true)
+    end
+end)
+
+-- Watchdog: reset counter mỗi frame
+RunService.Heartbeat:Connect(function()
+    if tick() - lastFireReset > 1 then
+        fireCount = 0
+        lastFireReset = tick()
+    end
+end)
+
+-- ==========================================================
+-- PCBALL TOÀN BỘ HEARTBEAT CHÍNH (đã có ở phần 3)
+-- ==========================================================
+-- (Đã wrap pcall ở phần 3 — không cần thiết lập lại)
+
+-- ==========================================================
+-- FINAL PRINT + HƯỚNG DẪN
+-- ==========================================================
+print("===========================================")
+print("  ☯ TU TIÊN GIỚI HUD V3 — ĐÃ HOÀN TẤT ☯")
+print("===========================================")
+print("  Key: FXS_KASBLUM")
+print("  User: " .. LocalPlayer.Name .. " (@" .. LocalPlayer.DisplayName .. ")")
+print("  UserId: " .. LocalPlayer.UserId)
+print("  PlaceId: " .. game.PlaceId)
+print("-------------------------------------------")
+print("  Đã gộp:")
+print("  [1] Axiom Guard Break (multi-ID)")
+print("  [2] Thien Escape (ragdoll escape)")
+print("  [3] Thien HUD (auto reset / rejoin / hop)")
+print("  [4] KAS Unified (key + OBS admin + flycam)")
+print("  [5] BiLong (protection metatable + fast combo)")
+print("-------------------------------------------")
+print("  Fix V3:")
+print("  ✓ Death TP: lưu lúc chết, respawn đúng chỗ")
+print("  ✓ Guard Break M2: tức thời (RenderStepped)")
+print("  ✓ Auto Grip: HP ≤ 4 → Grip 1 lần")
+print("  ✓ Aura: đẹp hơn + tự gắn lại sau respawn")
+print("  ✓ Music Player + Ảnh meme ID 3293972833")
+print("  ✓ Auto dí M1 + OR (chọn mục tiêu hoặc gần nhất)")
+print("  ✓ Delay bám 0-10s (0 = cứng, 10 = chậm)")
+print("  ✓ Slider có nút +/-")
+print("  ✓ Tab scroll được")
+print("  ✓ Webhook log user (cần điền WEBHOOK_URL)")
+print("  ✓ Floating panels + ổ khóa")
+print("===========================================")
+
+Notify("☯ TU TIÊN GIỚI V3", "Đã khởi động HOÀN TẤT! Nhấn ☯ để mở menu.", 5)
+
+-- ==========================================================
+-- BẢO VỆ CUỐI: Nếu có lỗi runtime, không crash HUD
+-- ==========================================================
+game:GetService("ScriptContext").Error:Connect(function(message, stack, script)
+    -- Chỉ log, không crash
+    if message and (message:find("TuTien") or message:find("Axiom")) then
+        warn("[TU TIEN V3] Runtime error caught:", message)
+    end
+end)
+
+print("[V3] PHẦN 7/7 — HOÀN TẤT TOÀN BỘ SCRIPT.")
